@@ -1,6 +1,6 @@
-import { createEffect, For, Match, on, onCleanup, Show, Switch } from "solid-js"
+import { createEffect, createMemo, For, Match, on, onCleanup, Show, Switch } from "solid-js"
 import { createKeyed, usePanel, type MountedSession, type SessionScreen } from "@opencode/plugin/gui"
-import { formatModel, stepOf, type Guide, type Step } from "../guide.ts"
+import { formatModel, guideFiles, stepCheckState, stepOf, type Guide, type Step } from "../guide.ts"
 import type { Ctx, Guides } from "./state.ts"
 
 export function GuideRail(props: {
@@ -48,6 +48,13 @@ export function GuideRail(props: {
     ),
   )
 
+  // Load the review progress for the guide on screen (which may be older than the head).
+  createEffect(
+    on([() => panel.visible(), directory, () => guide()?.head], ([visible, dir, head]) => {
+      if (visible && dir && head) void guides.loadProgress(dir, head)
+    }),
+  )
+
   const headChanged = () => {
     const current = guide()
     const head = entry().head
@@ -63,7 +70,11 @@ export function GuideRail(props: {
             {(current) => (
               <span class="gd-meta">
                 {current().head.slice(0, 7)} ·{" "}
-                {current().model ? formatModel(current().model!) : ctx.t("rail.defaultModel")}
+                {current().model ? formatModel(current().model!) : ctx.t("rail.defaultModel")} ·{" "}
+                {ctx.t("rail.progress", {
+                  done: guideFiles(current()).filter((file) => guides.reviewed(current().head).has(file)).length,
+                  total: guideFiles(current()).length,
+                })}
               </span>
             )}
           </Show>
@@ -171,50 +182,109 @@ function Steps(props: {
   const label = (step: Step) =>
     step.skim ? "≈" : String(props.guide.steps.filter((other) => !other.skim).indexOf(step) + 1)
 
+  const reviewed = createMemo(() => guides.reviewed(props.guide.head))
+  const mark = (files: readonly string[], done: boolean) =>
+    void guides.markReviewed(props.session.directory, props.guide.head, files, done)
+
   return (
     <ol class="gd-steps">
       <For each={props.guide.steps}>
-        {(step: Step) => (
-          <li class="gd-step" data-active={active()?.id === step.id ? "" : undefined} data-skim={step.skim ? "" : undefined}>
-            <button type="button" class="gd-step-head" onClick={() => guides.openStep(props.session, step)}>
-              <span class="gd-step-num">{label(step)}</span>
-              <span class="gd-step-title">{step.title}</span>
-              <span class="gd-step-count">{ctx.plural("rail.files", step.files.length)}</span>
-            </button>
-            <Show when={step.explanation}>
-              <p class="gd-step-explanation">{step.explanation}</p>
-            </Show>
-            <ul class="gd-files">
-              <For each={step.files}>
-                {(file) => {
-                  const slash = file.lastIndexOf("/")
-                  return (
-                    <li>
-                      <button
-                        type="button"
-                        class="gd-file"
-                        data-current={current() === file ? "" : undefined}
-                        data-missing={shown().has(file) ? undefined : ""}
-                        data-kind={kinds().get(file)}
-                        title={shown().has(file) ? file : `${file}\n${ctx.t("rail.notInReview")}`}
-                        onClick={() => {
-                          guides.setActiveStep(props.session, step.id)
-                          guides.showFile(props.session, file)
-                        }}
-                      >
-                        <span class="gd-file-name">{file.slice(slash + 1)}</span>
-                        <Show when={slash > 0}>
-                          <span class="gd-file-dir">{file.slice(0, slash)}</span>
-                        </Show>
-                      </button>
-                    </li>
-                  )
-                }}
-              </For>
-            </ul>
-          </li>
-        )}
+        {(step: Step) => {
+          const state = () => stepCheckState(step, reviewed())
+          return (
+            <li
+              class="gd-step"
+              data-active={active()?.id === step.id ? "" : undefined}
+              data-skim={step.skim ? "" : undefined}
+              data-reviewed={state() === "checked" ? "" : undefined}
+            >
+              <div class="gd-step-row">
+                <Checkbox
+                  checked={state() === "checked"}
+                  indeterminate={state() === "mixed"}
+                  label={ctx.t("rail.reviewed.step", { step: step.title })}
+                  // A mixed step checks every file, like a tree view's parent box.
+                  onChange={(done) => mark(step.files, done)}
+                />
+                <button type="button" class="gd-step-head" onClick={() => guides.openStep(props.session, step)}>
+                  <span class="gd-step-num">{label(step)}</span>
+                  <span class="gd-step-title">{step.title}</span>
+                  <span class="gd-step-count">{ctx.plural("rail.files", step.files.length)}</span>
+                </button>
+              </div>
+              <Show when={step.explanation}>
+                <p class="gd-step-explanation">{step.explanation}</p>
+              </Show>
+              <ul class="gd-files">
+                <For each={step.files}>
+                  {(file) => {
+                    const slash = file.lastIndexOf("/")
+                    return (
+                      <li class="gd-file-row" data-reviewed={reviewed().has(file) ? "" : undefined}>
+                        <Checkbox
+                          checked={reviewed().has(file)}
+                          label={ctx.t("rail.reviewed.file", { file })}
+                          onChange={(done) => mark([file], done)}
+                        />
+                        <button
+                          type="button"
+                          class="gd-file"
+                          data-current={current() === file ? "" : undefined}
+                          data-missing={shown().has(file) ? undefined : ""}
+                          data-kind={kinds().get(file)}
+                          title={shown().has(file) ? file : `${file}\n${ctx.t("rail.notInReview")}`}
+                          onClick={() => {
+                            guides.setActiveStep(props.session, step.id)
+                            guides.showFile(props.session, file)
+                          }}
+                        >
+                          <span class="gd-file-name">{file.slice(slash + 1)}</span>
+                          <Show when={slash > 0}>
+                            <span class="gd-file-dir">{file.slice(0, slash)}</span>
+                          </Show>
+                        </button>
+                      </li>
+                    )
+                  }}
+                </For>
+              </ul>
+            </li>
+          )
+        }}
       </For>
     </ol>
+  )
+}
+
+/**
+ * A native checkbox: the plugin UI kit has no checkbox, and the native one supports the
+ * indeterminate state, which is a DOM property rather than an attribute.
+ */
+function Checkbox(props: {
+  readonly checked: boolean
+  readonly indeterminate?: boolean
+  readonly label: string
+  readonly onChange: (checked: boolean) => void
+}) {
+  let input!: HTMLInputElement
+  createEffect(() => {
+    input.checked = props.checked
+    input.indeterminate = !!props.indeterminate
+  })
+  return (
+    <input
+      ref={input}
+      type="checkbox"
+      class="gd-check"
+      aria-label={props.label}
+      title={props.label}
+      onChange={(event) => {
+        const next = event.currentTarget.checked
+        // Stay in step with the props until the store catches up.
+        event.currentTarget.checked = props.checked
+        event.currentTarget.indeterminate = !!props.indeterminate
+        props.onChange(next)
+      }}
+    />
   )
 }

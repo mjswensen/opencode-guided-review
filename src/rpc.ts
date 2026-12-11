@@ -12,6 +12,18 @@ const model = {
 /** A `Guide` from `./guide.ts`; narrow it with `isGuide`. */
 const guide = { type: "object" } as const
 
+/** A full commit SHA. The server checks the format: the RPC schemas don't allow `pattern`. */
+const head = { type: "string" } as const
+
+const files = { type: "array", items: { type: "string" } } as const
+
+const reviewed = {
+  type: "object",
+  properties: { reviewed: files },
+  required: ["reviewed"],
+  additionalProperties: false,
+} as const
+
 /**
  * The server part implements this; the GUI calls it with `{ location: { directory: session.directory } }`
  * so each call runs in the session's repository.
@@ -56,6 +68,37 @@ export const GuidedDiff = Rpc.define({
         },
       },
     },
+    /** The files checked off as reviewed for a head commit. */
+    progress: {
+      input: {
+        type: "object",
+        properties: { head },
+        required: ["head"],
+        additionalProperties: false,
+      },
+      output: reviewed,
+    },
+    /** Checks `files` off as reviewed (or clears them) for a head commit, and returns the new list. */
+    mark: {
+      input: {
+        type: "object",
+        properties: { head, files, reviewed: { type: "boolean" } },
+        required: ["head", "files", "reviewed"],
+        additionalProperties: false,
+      },
+      output: reviewed,
+      errors: { invalid_head: empty },
+    },
   },
-  events: {},
+  events: {
+    /** Review progress changed for `head`, so other windows can follow. */
+    progress: {
+      schema: {
+        type: "object",
+        properties: { head, reviewed: files },
+        required: ["head", "reviewed"],
+        additionalProperties: false,
+      },
+    },
+  },
 })

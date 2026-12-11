@@ -1,15 +1,18 @@
 import { execFile } from "node:child_process"
 import { Plugin } from "@opencode/plugin"
 import {
+  applyReviewed,
   buildPrompt,
   checkSteps,
   DEFAULT_BUDGET,
   extractJson,
   GuideParseError,
   isGuide,
+  isSha,
   normalizeSteps,
   parseModel,
   retryPrompt,
+  reviewedList,
   type ChangedFile,
   type Guide,
   type ModelRef,
@@ -82,7 +85,13 @@ export default Plugin.define({
       throw new ModelFailed(problem)
     }
 
-    await ctx.rpc.register(GuidedDiff, {
+    // Review progress lives beside the guide cache, keyed by the same head, so it outlives regenerating the guide.
+    const progressKey = (head: string) => `reviewed/${project}/${head}`
+    const readReviewed = async (head: string) => reviewedList(await ctx.storage.get(progressKey(head)))
+    /** Marks run one at a time per head, so concurrent clicks never lose an update. */
+    const marking = new Map<string, Promise<string[]>>()
+
+    const registration = await ctx.rpc.register(GuidedDiff, {
       get: async () => {
         const head = await readHead()
         return { head, guide: head ? await cached(head) : null }
@@ -116,6 +125,31 @@ export default Plugin.define({
           const reason = error instanceof ModelFailed ? error.reason : (error as Error).message
           return context.error("model_failed", `Couldn't write the guide: ${reason}`, { reason })
         }
+      },
+
+      progress: async (input) => {
+        const { head } = input as { head: string }
+        if (!isSha(head)) return { reviewed: [] }
+        await marking.get(head)?.catch(() => undefined)
+        return { reviewed: await readReviewed(head) }
+      },
+
+      mark: async (input, context) => {
+        const { head, files, reviewed } = input as { head: string; files: string[]; reviewed: boolean }
+        if (!isSha(head)) return context.error("invalid_head", "Not a full commit SHA", {})
+        const previous = marking.get(head) ?? Promise.resolve([])
+        const next = previous
+          .catch(() => undefined)
+          .then(async () => {
+            const list = applyReviewed(await readReviewed(head), files, reviewed)
+            await ctx.storage.set(progressKey(head), list)
+            return list
+          })
+        marking.set(head, next)
+        void next.finally(() => marking.get(head) === next && marking.delete(head)).catch(() => undefined)
+        const list = await next
+        void registration.events.emit("progress", { head, reviewed: list }).catch(() => undefined)
+        return { reviewed: list }
       },
     })
   },

@@ -1,7 +1,7 @@
 import { createStore } from "solid-js/store"
 import type { SessionRef, MountedSession, SetupContext } from "@opencode/plugin/gui"
 import { Changes } from "@opencode/plugin/gui/review"
-import { isGuide, parseModel, stepOf, type Guide, type Step } from "../guide.ts"
+import { applyReviewed, isGuide, parseModel, reviewedList, stepOf, type Guide, type Step } from "../guide.ts"
 import { GuidedDiff } from "../rpc.ts"
 import type { definition } from "./definition.ts"
 
@@ -128,10 +128,66 @@ export function createGuides(ctx: Ctx) {
     if (next) openStep(session, next)
   }
 
+  // --- Review progress ------------------------------------------------------------------------
+
+  /** Checked-off files per head commit. Absent until loaded. */
+  const [progress, setProgress] = createStore<Record<string, readonly string[]>>({})
+  /** Marks still in flight per head; server replies only land once the last one settles. */
+  const pending = new Map<string, number>()
+
+  const reviewed = (head: string): ReadonlySet<string> => new Set(progress[head] ?? [])
+
+  /** Loads the progress for a guide's head commit. */
+  async function loadProgress(directory: string, head: string) {
+    try {
+      const result = (await rpc().progress({ head }, at(directory))) as { reviewed?: unknown }
+      if (!pending.get(head)) setProgress(head, reviewedList(result.reviewed))
+    } catch {
+      // Keep whatever is on screen; the next load or mark tries again.
+    }
+  }
+
+  /** Checks `files` off (or clears them) right away, then saves. */
+  async function markReviewed(directory: string, head: string, files: readonly string[], done: boolean) {
+    if (files.length === 0) return
+    setProgress(head, (current) => applyReviewed(current ?? [], files, done))
+    pending.set(head, (pending.get(head) ?? 0) + 1)
+    let saved: string[] | undefined
+    try {
+      const result = (await rpc().mark({ head, files: [...files], reviewed: done }, at(directory))) as {
+        reviewed?: unknown
+      }
+      saved = reviewedList(result.reviewed)
+    } catch (error) {
+      ctx.toast.show({ title: ctx.t("toast.progress.title"), description: failure(error).message })
+    } finally {
+      const left = (pending.get(head) ?? 1) - 1
+      if (left > 0) pending.set(head, left)
+      else pending.delete(head)
+    }
+    if (pending.get(head)) return
+    if (saved) setProgress(head, saved)
+    else void loadProgress(directory, head)
+  }
+
+  // Follow progress saved from other windows.
+  rpc().events.on(
+    "progress",
+    (event) => {
+      const data = event.data as { head?: unknown; reviewed?: unknown }
+      if (typeof data.head !== "string" || !(data.head in progress) || pending.get(data.head)) return
+      setProgress(data.head, reviewedList(data.reviewed))
+    },
+    { signal: ctx.signal },
+  )
+
   return {
     entry,
     refresh,
     generate,
+    reviewed,
+    loadProgress,
+    markReviewed,
     activeStep,
     setActiveStep,
     reviewable,

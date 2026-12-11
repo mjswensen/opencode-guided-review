@@ -24,6 +24,10 @@ export const en = {
   "toast.notInReview.title": "Not in the current review view",
   "toast.notInReview.description":
     "The guide covers committed branch changes. Switch the review panel to branch changes to see this file.",
+  "toast.progress.title": "Couldn't save review progress",
+  "rail.reviewed.file": "Mark {{file}} reviewed",
+  "rail.reviewed.step": "Mark all files in “{{step}}” reviewed",
+  "rail.progress": "{{done}} of {{total}} reviewed",
   "command.guide": "Guide changes",
   "command.next": "Guide: next step",
   "command.previous": "Guide: previous step",

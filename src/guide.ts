@@ -285,6 +285,44 @@ export function guideFiles(guide: Guide): string[] {
   return guide.steps.flatMap((step) => step.files)
 }
 
+// ---------------------------------------------------------------------------
+// Review progress: the files the reviewer has checked off, per head commit.
+
+export type CheckState = "checked" | "unchecked" | "mixed"
+
+/** A step is checked when all its files are, unchecked when none are, and mixed otherwise. */
+export function stepCheckState(step: Step, reviewed: ReadonlySet<string>): CheckState {
+  const done = step.files.filter((file) => reviewed.has(file)).length
+  if (done === 0) return "unchecked"
+  return done === step.files.length ? "checked" : "mixed"
+}
+
+/** Marks `files` reviewed or not in `current`, keeping the existing order and adding new files at the end. */
+export function applyReviewed(current: readonly string[], files: readonly string[], reviewed: boolean): string[] {
+  if (!reviewed) {
+    const drop = new Set(files)
+    return current.filter((file) => !drop.has(file))
+  }
+  const next = [...current]
+  const seen = new Set(current)
+  for (const file of files) {
+    if (seen.has(file)) continue
+    seen.add(file)
+    next.push(file)
+  }
+  return next
+}
+
+/** A full commit SHA (SHA-1 or SHA-256), safe to use in a storage key. */
+export function isSha(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(value)
+}
+
+/** Narrows stored or RPC progress to a list of paths. */
+export function reviewedList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []
+}
+
 export function parseModel(value: string | undefined): ModelRef | undefined {
   if (!value) return undefined
   const slash = value.indexOf("/")

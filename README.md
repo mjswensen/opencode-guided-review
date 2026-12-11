@@ -7,6 +7,7 @@ Guided review for OpenCode Desktop. A model splits a branch's committed changes 
 - **Guide button.** It sits at the end of the side region's tab strip, and is also available as the "Guide changes" command and in the **+** menu. It opens the Guide rail and writes a guide only when you ask.
 - **Rail.** Clicking a step makes it active and shows its first file in the Review panel. Clicking a file in the active step shows that file. When you open a file in the Review panel, the rail switches to the step that holds it.
 - **What a guide covers.** It covers committed changes, from the branch's merge base to `HEAD`. Guides are cached per head commit. Uncommitted changes don't invalidate the cache; instead the rail notes that it is older than the working tree. After a new commit, the rail keeps showing the old guide, marks it stale and offers **Update**.
+- **Review progress.** Each file has a checkbox for marking it reviewed. A step's checkbox is checked when all its files are, unchecked when none are, and indeterminate in between; clicking it checks or clears the whole step. Progress is saved in plugin storage per head commit, beside the cached guide, so it survives regenerating the guide and syncs across windows.
 - **Model.** Choose it under **Settings → Guided review**. If none is set there, the plugin uses its `model` option, and then the server default.
 
 > Tip: drag the Guide tab to the bottom pane. It then stays open while the Review panel shows the diff.

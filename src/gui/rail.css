@@ -5,6 +5,9 @@
   --gd-line: color-mix(in srgb, currentColor 14%, transparent);
   --gd-accent: var(--text-interactive-base, var(--color-primary, #4f7cff));
   --gd-warn: var(--text-warning-base, #c98a00);
+  --gd-check: 13px;
+  /* Lines step details up with the step title: checkbox, gap, number, gap. */
+  --gd-indent: calc(var(--gd-check) + 6px + 1.2em + 8px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -97,11 +100,33 @@
   background: var(--gd-faint);
 }
 
+.gd-check {
+  flex: none;
+  width: var(--gd-check);
+  height: var(--gd-check);
+  margin: 0;
+  accent-color: var(--gd-accent);
+  cursor: pointer;
+}
+
+.gd-step-row,
+.gd-file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gd-step[data-reviewed] .gd-step-title,
+.gd-file-row[data-reviewed] .gd-file-name {
+  color: var(--gd-muted);
+}
+
 .gd-step-head {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: baseline;
   gap: 8px;
-  width: 100%;
   padding: 2px 0;
   border: 0;
   background: none;
@@ -134,26 +159,23 @@
 }
 
 .gd-step-explanation {
-  margin: 2px 0 4px calc(1.2em + 8px);
+  margin: 2px 0 4px var(--gd-indent);
   color: var(--gd-muted);
 }
 
 .gd-files {
-  display: none;
-  margin: 2px 0 0 calc(1.2em + 4px);
+  /* File checkboxes sit under the step number. */
+  margin: 2px 0 0 calc(var(--gd-check) + 6px);
   padding: 0;
   list-style: none;
 }
 
-.gd-step[data-active] .gd-files {
-  display: block;
-}
-
 .gd-file {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: baseline;
   gap: 6px;
-  width: 100%;
   padding: 2px 4px;
   border: 0;
   border-radius: 4px;

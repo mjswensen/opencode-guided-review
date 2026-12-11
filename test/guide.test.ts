@@ -1,13 +1,17 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 import {
+  applyReviewed,
   autoSkimReason,
   buildPrompt,
   checkSteps,
   extractJson,
   GuideParseError,
+  isSha,
   normalizeSteps,
   parseModel,
+  reviewedList,
+  stepCheckState,
   stepOf,
   type ChangedFile,
   type Guide,
@@ -167,4 +171,34 @@ test("parseModel and stepOf", () => {
   }
   assert.equal(stepOf(guide, "yarn.lock")!.id, "skim")
   assert.equal(stepOf(guide, "zzz"), undefined)
+})
+
+describe("review progress", () => {
+  const step = { id: "step-1", title: "A", explanation: "", files: ["a.ts", "b.ts"], skim: false }
+
+  test("stepCheckState reflects the step's files", () => {
+    assert.equal(stepCheckState(step, new Set()), "unchecked")
+    assert.equal(stepCheckState(step, new Set(["a.ts", "other.ts"])), "mixed")
+    assert.equal(stepCheckState(step, new Set(["a.ts", "b.ts"])), "checked")
+  })
+
+  test("applyReviewed adds without duplicates and removes", () => {
+    assert.deepEqual(applyReviewed(["a.ts"], ["b.ts", "a.ts", "b.ts"], true), ["a.ts", "b.ts"])
+    assert.deepEqual(applyReviewed(["a.ts", "b.ts", "c.ts"], ["a.ts", "c.ts"], false), ["b.ts"])
+    assert.deepEqual(applyReviewed([], ["x.ts"], false), [])
+  })
+
+  test("reviewedList keeps only strings", () => {
+    assert.deepEqual(reviewedList(["a.ts", 1, null, "b.ts"]), ["a.ts", "b.ts"])
+    assert.deepEqual(reviewedList(undefined), [])
+    assert.deepEqual(reviewedList({ a: 1 }), [])
+  })
+})
+
+test("isSha accepts only full commit SHAs", () => {
+  assert.equal(isSha("a".repeat(40)), true)
+  assert.equal(isSha("0123456789abcdef".repeat(4)), true)
+  assert.equal(isSha("abc1234"), false)
+  assert.equal(isSha("../" + "a".repeat(40)), false)
+  assert.equal(isSha(undefined), false)
 })

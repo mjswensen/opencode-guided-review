@@ -1,4 +1,4 @@
-# opencode-guided-diff
+# opencode-guided-review
 
 Guided review for OpenCode Desktop. A model splits a branch's committed changes into ordered steps. Each step has a short title, one or two sentences of explanation, and the changed files it covers. Every changed file belongs to exactly one step. Lockfiles, generated code and mechanical changes go into a final **Skim** step.
 
@@ -19,19 +19,19 @@ The GUI part loads only from the global config, `~/.config/opencode/opencode.jso
 ```jsonc
 {
   "plugins": [
-    { "package": "/path/to/opencode-guided-diff", "options": { "model": "anthropic/claude-haiku-5-5" } }
+    { "package": "/path/to/opencode-guided-review", "options": { "model": "anthropic/claude-haiku-5-5" } }
   ]
 }
 ```
 
-Build the GUI bundle once with `npm run build`, or run `npm run dev` to rebuild on every change.
+Build the GUI bundle once with `bun run build`, or run `bun run dev` to rebuild on every change.
 
 ## Layout
 
 | File | Part |
 |---|---|
 | `src/guide.ts` | Pure logic: skim heuristics, prompt, reply parsing and normalization |
-| `src/rpc.ts` | RPC contract `guided-diff`: `get`, `generate` |
+| `src/rpc.ts` | RPC contract `guided-diff`: `get`, `generate`, `progress`, `mark` |
 | `src/index.ts` | Server part: reads `HEAD` and the committed diff, calls the model, caches results in plugin storage |
 | `src/gui.tsx`, `src/gui/*` | GUI part: rail panel, Guide button, commands, settings page |
 
@@ -44,8 +44,9 @@ Build the GUI bundle once with `npm run build`, or run `npm run dev` to rebuild 
 ## Develop
 
 ```sh
-npm install
-npm test          # unit tests for src/guide.ts
-npm run typecheck
-npm run build
+mise install      # installs the pinned Bun
+bun install
+bun run test      # unit tests for src/guide.ts
+bun run typecheck
+bun run build
 ```

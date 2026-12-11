@@ -1,5 +1,5 @@
 {
-  "name": "opencode-guided-diff",
+  "name": "opencode-guided-review",
   "version": "0.1.0",
   "description": "Guided review steps for OpenCode's diff viewer",
   "type": "module",
@@ -16,7 +16,7 @@
     "build": "vite build",
     "dev": "vite build --watch",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types test/*.test.ts"
+    "test": "bun test"
   },
   "dependencies": {
     "@opencode/plugin": "2.5.1"

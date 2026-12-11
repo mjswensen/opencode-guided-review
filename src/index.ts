@@ -21,7 +21,7 @@ import { GuidedDiff } from "./rpc.ts"
 
 /**
  * Options in opencode.json:
- *   { "package": "opencode-guided-diff", "options": { "model": "anthropic/claude-haiku-5-5" } }
+ *   { "package": "opencode-guided-review", "options": { "model": "anthropic/claude-haiku-5-5" } }
  * The desktop Settings page overrides `model` per call.
  */
 interface Options {

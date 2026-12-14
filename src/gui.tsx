@@ -41,7 +41,6 @@ const setup = (ctx: Ctx) => {
   ctx.add(Panel, {
     id: TAB,
     region: "side",
-    width: 320,
     mobile: {
       get title() {
         return ctx.t("title")

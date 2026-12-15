@@ -286,7 +286,7 @@ export function guideFiles(guide: Guide): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Review progress: the files the reviewer has checked off, per head commit.
+// Review progress: the files the reviewer has checked off.
 
 export type CheckState = "checked" | "unchecked" | "mixed"
 
@@ -309,6 +309,59 @@ export function applyReviewed(current: readonly string[], files: readonly string
     if (seen.has(file)) continue
     seen.add(file)
     next.push(file)
+  }
+  return next
+}
+
+/**
+ * Saved review progress: for each path, the fingerprints of the diffs the reviewer checked off.
+ * A fingerprint is `<base blob>:<head blob>` (`-` when the file is absent on that side), so it names
+ * exactly what the file's branch diff showed. A file counts as reviewed at a head when its fingerprint
+ * there is in the log: new commits, amends and rebases uncheck only the files whose diff changed.
+ */
+export type ReviewLog = Readonly<Record<string, readonly string[]>>
+
+/** Fingerprints kept per path, newest first, so switching between branches keeps both reviews. */
+export const MAX_FINGERPRINTS = 8
+
+export function fingerprint(baseBlob: string | undefined, headBlob: string | undefined): string {
+  return `${baseBlob ?? "-"}:${headBlob ?? "-"}`
+}
+
+/** Narrows a stored review log, dropping anything malformed. */
+export function reviewLog(value: unknown): ReviewLog {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {}
+  const log: Record<string, string[]> = {}
+  for (const [path, prints] of Object.entries(value)) {
+    const list = reviewedList(prints)
+    if (list.length > 0) log[path] = list
+  }
+  return log
+}
+
+/** The files in `current` (path to fingerprint at some head) whose diff there was checked off, in `current`'s order. */
+export function reviewedAt(log: ReviewLog, current: ReadonlyMap<string, string>): string[] {
+  return [...current].filter(([path, print]) => log[path]?.includes(print)).map(([path]) => path)
+}
+
+/**
+ * Checks `files` off (or clears them) at the fingerprints in `current`. Files without a fingerprint
+ * there are not in the diff and are left alone. Returns a new log.
+ */
+export function recordReviewed(
+  log: ReviewLog,
+  current: ReadonlyMap<string, string>,
+  files: readonly string[],
+  reviewed: boolean,
+): ReviewLog {
+  const next: Record<string, readonly string[]> = { ...log }
+  for (const file of new Set(files)) {
+    const print = current.get(file)
+    if (!print) continue
+    const others = (next[file] ?? []).filter((item) => item !== print)
+    const list = reviewed ? [print, ...others].slice(0, MAX_FINGERPRINTS) : others
+    if (list.length > 0) next[file] = list
+    else delete next[file]
   }
   return next
 }

@@ -8,9 +8,13 @@ import {
   extractJson,
   GuideParseError,
   isSha,
+  MAX_FINGERPRINTS,
   normalizeSteps,
   parseModel,
+  recordReviewed,
+  reviewedAt,
   reviewedList,
+  reviewLog,
   stepCheckState,
   stepOf,
   type ChangedFile,
@@ -186,6 +190,40 @@ describe("review progress", () => {
     assert.deepEqual(applyReviewed(["a.ts"], ["b.ts", "a.ts", "b.ts"], true), ["a.ts", "b.ts"])
     assert.deepEqual(applyReviewed(["a.ts", "b.ts", "c.ts"], ["a.ts", "c.ts"], false), ["b.ts"])
     assert.deepEqual(applyReviewed([], ["x.ts"], false), [])
+  })
+
+  test("recordReviewed checks off the current diff and reviewedAt matches only that diff", () => {
+    const v1 = new Map([["a.ts", "1:2"], ["b.ts", "3:4"]])
+    const log = recordReviewed({}, v1, ["a.ts", "b.ts"], true)
+    assert.deepEqual(reviewedAt(log, v1), ["a.ts", "b.ts"])
+    // b.ts changed in a later commit: only it is unchecked.
+    assert.deepEqual(reviewedAt(log, new Map([["a.ts", "1:2"], ["b.ts", "3:5"]])), ["a.ts"])
+  })
+
+  test("recordReviewed keeps earlier diffs, newest first and capped", () => {
+    let log = {}
+    for (let i = 0; i < MAX_FINGERPRINTS + 2; i++) log = recordReviewed(log, new Map([["a.ts", `-:${i}`]]), ["a.ts"], true)
+    const prints = reviewLog(log)["a.ts"]!
+    assert.equal(prints.length, MAX_FINGERPRINTS)
+    assert.equal(prints[0], `-:${MAX_FINGERPRINTS + 1}`)
+    // Re-checking an older diff moves it to the front instead of duplicating it.
+    log = recordReviewed(log, new Map([["a.ts", "-:5"]]), ["a.ts"], true)
+    assert.deepEqual(reviewLog(log)["a.ts"]!.slice(0, 2), ["-:5", `-:${MAX_FINGERPRINTS + 1}`])
+  })
+
+  test("recordReviewed clears only the current diff and ignores files outside it", () => {
+    let log = recordReviewed({}, new Map([["a.ts", "1:2"]]), ["a.ts"], true)
+    log = recordReviewed(log, new Map([["a.ts", "1:3"]]), ["a.ts"], true)
+    log = recordReviewed(log, new Map([["a.ts", "1:3"]]), ["a.ts", "gone.ts"], false)
+    assert.deepEqual(reviewLog(log), { "a.ts": ["1:2"] })
+    log = recordReviewed(log, new Map([["a.ts", "1:2"]]), ["a.ts"], false)
+    assert.deepEqual(reviewLog(log), {})
+  })
+
+  test("reviewLog drops malformed entries", () => {
+    assert.deepEqual(reviewLog({ "a.ts": ["1:2", 3], "b.ts": "x", "c.ts": [] }), { "a.ts": ["1:2"] })
+    assert.deepEqual(reviewLog(["a.ts"]), {})
+    assert.deepEqual(reviewLog(null), {})
   })
 
   test("reviewedList keeps only strings", () => {

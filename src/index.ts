@@ -1,18 +1,22 @@
 import { execFile } from "node:child_process"
 import { Plugin } from "@opencode/plugin"
+import { fingerprints } from "./git.ts"
 import {
-  applyReviewed,
   buildPrompt,
   checkSteps,
   DEFAULT_BUDGET,
   extractJson,
   GuideParseError,
+  guideFiles,
   isGuide,
   isSha,
   normalizeSteps,
   parseModel,
+  recordReviewed,
   retryPrompt,
+  reviewedAt,
   reviewedList,
+  reviewLog,
   type ChangedFile,
   type Guide,
   type ModelRef,
@@ -85,11 +89,48 @@ export default Plugin.define({
       throw new ModelFailed(problem)
     }
 
-    // Review progress lives beside the guide cache, keyed by the same head, so it outlives regenerating the guide.
-    const progressKey = (head: string) => `reviewed/${project}/${head}`
-    const readReviewed = async (head: string) => reviewedList(await ctx.storage.get(progressKey(head)))
-    /** Marks run one at a time per head, so concurrent clicks never lose an update. */
-    const marking = new Map<string, Promise<string[]>>()
+    // Review progress is one log per project of the file diffs checked off (see `ReviewLog`), so a new
+    // commit, amend or rebase unchecks only the files whose diff changed.
+    const logKey = `review-log/${project}`
+    /** Before the log, progress was a list of paths per head commit. Read once, folded into the log, then removed. */
+    const legacyKey = (head: string) => `reviewed/${project}/${head}`
+    const readLog = async () => reviewLog(await ctx.storage.get(logKey))
+
+    const baseRef = async (): Promise<string | undefined> => {
+      try {
+        return (await ctx.vcs.base()).data?.ref
+      } catch {
+        return undefined
+      }
+    }
+
+    /** Fingerprints at `head` of the guide's files, or of `extra` too when given. */
+    const fingerprintsAt = async (head: string, extra: readonly string[] = []) => {
+      const guide = await cached(head)
+      const files = [...(guide ? guideFiles(guide) : []), ...extra]
+      return fingerprints(directory, await baseRef(), head, files)
+    }
+
+    /** Log updates run one at a time, so concurrent clicks never lose an update. */
+    let queue: Promise<unknown> = Promise.resolve()
+    const serial = <T>(task: () => Promise<T>): Promise<T> => {
+      const next = queue.catch(() => undefined).then(task)
+      queue = next
+      return next
+    }
+
+    /** Reads the reviewed files at `head`, first folding in any legacy list saved for it. */
+    const reviewedFiles = (head: string) =>
+      serial(async () => {
+        const legacy = await ctx.storage.get(legacyKey(head))
+        if (legacy === undefined) return reviewedAt(await readLog(), await fingerprintsAt(head))
+        const files = reviewedList(legacy)
+        const current = await fingerprintsAt(head, files)
+        const log = recordReviewed(await readLog(), current, files, true)
+        await ctx.storage.set(logKey, log as never)
+        await ctx.storage.remove(legacyKey(head))
+        return reviewedAt(log, current)
+      })
 
     const registration = await ctx.rpc.register(GuidedDiff, {
       get: async () => {
@@ -130,24 +171,19 @@ export default Plugin.define({
       progress: async (input) => {
         const { head } = input as { head: string }
         if (!isSha(head)) return { reviewed: [] }
-        await marking.get(head)?.catch(() => undefined)
-        return { reviewed: await readReviewed(head) }
+        return { reviewed: await reviewedFiles(head) }
       },
 
       mark: async (input, context) => {
         const { head, files, reviewed } = input as { head: string; files: string[]; reviewed: boolean }
         if (!isSha(head)) return context.error("invalid_head", "Not a full commit SHA", {})
-        const previous = marking.get(head) ?? Promise.resolve([])
-        const next = previous
-          .catch(() => undefined)
-          .then(async () => {
-            const list = applyReviewed(await readReviewed(head), files, reviewed)
-            await ctx.storage.set(progressKey(head), list)
-            return list
-          })
-        marking.set(head, next)
-        void next.finally(() => marking.get(head) === next && marking.delete(head)).catch(() => undefined)
-        const list = await next
+        await reviewedFiles(head) // folds in any legacy list first
+        const list = await serial(async () => {
+          const current = await fingerprintsAt(head, files)
+          const log = recordReviewed(await readLog(), current, files, reviewed)
+          await ctx.storage.set(logKey, log as never)
+          return reviewedAt(log, current)
+        })
         void registration.events.emit("progress", { head, reviewed: list }).catch(() => undefined)
         return { reviewed: list }
       },

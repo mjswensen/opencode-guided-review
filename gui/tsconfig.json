@@ -1,0 +1,12 @@
+{
+  "extends": "@opencode/plugin/gui-experimental/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    // Repeated from the base config: Bun reads the JSX settings only from this file.
+    "jsx": "react",
+    "jsxFactory": "__rune_jsx",
+    "jsxFragmentFactory": "__rune_frag"
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,29 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+# The id stays guided-diff, as the server part's plugin and RPC ids do.
+id = "guided-diff"
+name = "opencode-guided-review"
+version = "0.1.0"
+contract = "1.21"
+description = "Step-by-step walkthroughs of a branch's committed changes."
+# Built by `bun run build` from src/init.tsx.
+entry = "init.js"
+homepage = "https://github.com/mjswensen/opencode-guided-review"
+
+[[stores]]
+name = "settings"
+scope = "global"
+
+[[stores]]
+name = "layout"
+scope = "global"
+
+[[stores]]
+name = "view"
+scope = "session"
+
+[[settings_search]]
+id = "model"
+page = "guided-diff"
+title = "Model"
+description = "The model that writes the guide's steps."
+keywords = "model guide review llm"

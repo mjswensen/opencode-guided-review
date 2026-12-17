@@ -4,7 +4,7 @@ import { createGuides, type Where } from "./state.ts"
 
 const plugin = require("@opencode/plugin")
 
-/** The panel's id; its tab's key is `guided-diff:guide`. */
+/** The panel's id; its tab's key is `opencode-guided-review:guide`. */
 const PANEL = "guide"
 
 module.exports = plugin.defineWindow((ctx: WindowContext) => {
@@ -107,7 +107,7 @@ module.exports = plugin.defineWindow((ctx: WindowContext) => {
   }
 
   ctx.AddSettingsPage({
-    id: "guided-diff",
+    id: "opencode-guided-review",
     icon: "checklist",
     title: I18n.T("settings.title"),
     description: I18n.T("settings.description"),

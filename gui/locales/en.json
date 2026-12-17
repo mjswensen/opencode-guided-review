@@ -27,7 +27,7 @@
   "command.next": "Guide: next step",
   "command.previous": "Guide: previous step",
   "menu.open": "Guided review",
-  "settings.title": "opencode-guided-review",
+  "settings.title": "Guided review",
   "settings.description": "Step-by-step walkthroughs of a branch's committed changes.",
   "settings.model": "Model",
   "settings.model.description": "Writes the steps. A small, inexpensive model works well. Guides are cached per head commit.",

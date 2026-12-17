@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "opencode-guided-diff",
+      "name": "opencode-guided-review",
       "dependencies": {
         "@opencode/plugin": "2.6.1",
       },

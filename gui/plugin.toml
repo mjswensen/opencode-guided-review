@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
-# The id stays guided-diff, as the server part's plugin and RPC ids do.
-id = "guided-diff"
-name = "opencode-guided-review"
+# The id matches the server part's plugin and RPC ids.
+id = "opencode-guided-review"
+name = "Guided review"
 version = "0.1.0"
 contract = "1.21"
 description = "Step-by-step walkthroughs of a branch's committed changes."
@@ -23,7 +23,7 @@ scope = "session"
 
 [[settings_search]]
 id = "model"
-page = "guided-diff"
+page = "opencode-guided-review"
 title = "Model"
 description = "The model that writes the guide's steps."
 keywords = "model guide review llm"

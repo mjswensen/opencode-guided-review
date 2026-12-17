@@ -28,8 +28,8 @@ const reviewed = {
  * The server part implements this; the GUI calls it with `{ location: { directory: session.directory } }`
  * so each call runs in the session's repository.
  */
-export const GuidedDiff = Rpc.define({
-  id: "guided-diff",
+export const GuidedReview = Rpc.define({
+  id: "opencode-guided-review",
   methods: {
     /** The current head commit and its cached guide, if any. Never generates. */
     get: {

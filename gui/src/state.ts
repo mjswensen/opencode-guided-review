@@ -1,7 +1,7 @@
 import { applyReviewed, isGuide, parseModel, reviewedList, stepOf, type Guide, type Step } from "../../src/guide.ts"
 
-/** The server part's RPC id (`GuidedDiff` in src/rpc.ts). */
-const RPC = "guided-diff"
+/** The server part's RPC id (`GuidedReview` in src/rpc.ts). */
+const RPC = "opencode-guided-review"
 
 export type Phase = "idle" | "loading" | "generating" | "error"
 

@@ -21,7 +21,7 @@ import {
   type Guide,
   type ModelRef,
 } from "./guide.ts"
-import { GuidedDiff } from "./rpc.ts"
+import { GuidedReview } from "./rpc.ts"
 
 /**
  * Options in opencode.json:
@@ -34,7 +34,7 @@ interface Options {
 }
 
 export default Plugin.define({
-  id: "guided-diff",
+  id: "opencode-guided-review",
   async setup(ctx) {
     const options = ctx.options as Options
     const directory = ctx.location.directory
@@ -132,7 +132,7 @@ export default Plugin.define({
         return reviewedAt(log, current)
       })
 
-    const registration = await ctx.rpc.register(GuidedDiff, {
+    const registration = await ctx.rpc.register(GuidedReview, {
       get: async () => {
         const head = await readHead()
         return { head, guide: head ? await cached(head) : null }

@@ -1,6 +1,6 @@
 import type { Guides } from "./state.ts"
 
-/** Settings › opencode-guided-review: the model that writes the guides. */
+/** Settings › Guided review: the model that writes the guides. */
 export function GuideSettings(ctx: WindowContext, guides: Guides) {
   const { I18n, Models } = ctx.services
   const chosen = guides.settings.Get().model

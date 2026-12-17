@@ -14,17 +14,7 @@
     "gui/init.js",
     "gui/locales"
   ],
-  "scripts": {
-    "build": "bun build gui/src/init.tsx --outfile gui/init.js --format cjs --target node --external @opencode/plugin --external @opencode/ui",
-    "dev": "bun run build --watch",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p gui",
-    "test": "bun test"
-  },
   "dependencies": {
     "@opencode/plugin": "2.6.1"
-  },
-  "devDependencies": {
-    "@types/node": "^24.19.5",
-    "typescript": "^5.9.0"
   }
 }
